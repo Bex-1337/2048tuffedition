@@ -1,0 +1,957 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2048: Rogue Descent</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+    :root{
+      --bg:#120f1a;--panel:#211b2e;--panel2:#2a223a;--line:#5f5282;--text:#efe7d2;--muted:#b8aec9;
+      --gold:#ffc857;--danger:#ff6b6b;--good:#7dff9a;
+      --common:#9aa0a6;--rare:#4da3ff;--epic:#b06cff;--legendary:#ffc857;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at top,#2a2040 0%,#120f1a 60%,#0a0810 100%);color:var(--text);font-family:'VT323',monospace}
+    button{font-family:inherit;cursor:pointer}
+    .hidden{display:none !important}
+    #app{min-height:100vh;padding:10px 12px 20px}
+    .screen{min-height:92vh;display:flex;align-items:center;justify-content:center}
+    .menu-card{background:linear-gradient(180deg,#2a223d,#1a1528);border:3px solid #6e5a96;box-shadow:0 0 0 3px #120f1a,0 10px 0 rgba(0,0,0,.4),0 20px 40px rgba(0,0,0,.5);padding:36px 32px 28px;max-width:760px;width:100%;text-align:center;border-radius:8px}
+    .logo{font-family:'Press Start 2P',monospace;font-size:34px;line-height:1.3;color:#ffd36f;text-shadow:4px 4px 0 #5a2d00,0 0 18px rgba(255,200,87,.35);margin-bottom:14px}
+    .sub{font-size:22px;color:#d8cfee;margin-bottom:22px}
+    .menu-stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:20px}
+    .stat-pill{background:#1a1426;border:2px solid #5a4a78;padding:8px 14px;font-size:20px;border-radius:4px;color:#d8d0ea}
+    .stat-pill b{color:#ffd36f;margin-left:4px}
+    .btn{background:#3a2f52;color:#f3ecd8;border:2px solid #7a6a9a;padding:10px 18px;font-size:20px;border-radius:4px;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+    .btn:hover{filter:brightness(1.15)} .btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+    .btn.primary{background:linear-gradient(180deg,#6f4fb3,#4a2f7a);border-color:#c9a8ff;color:#fff7df}
+    .btn.big{font-size:26px;padding:14px 28px;display:block;margin:10px auto;min-width:280px}
+    .btn.small{padding:6px 10px;font-size:17px}
+    .btn.danger{background:#5a2430;border-color:#d87a7a}
+    .how{margin-top:18px;text-align:left;background:#171320;border:2px solid #4a3d66;padding:14px 16px;font-size:19px;line-height:1.35;color:#ddd4ef;border-radius:4px}
+    .how p{margin:6px 0}
+
+    .hud{max-width:1360px;margin:6px auto 10px;padding:10px 14px;background:linear-gradient(180deg,#2a223c,#1b1628);border:2px solid #6a5a8f;border-radius:6px;box-shadow:0 6px 0 rgba(0,0,0,.35);display:flex;gap:10px;justify-content:space-between;align-items:stretch;flex-wrap:wrap}
+    .hud-left,.hud-right{display:flex;flex-direction:column;gap:8px;justify-content:center}
+    .hud-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .hud-title{font-family:'Press Start 2P',monospace;font-size:13px;color:#ffd36f;line-height:1.5}
+    .pill{background:#171221;border:2px solid #564a72;padding:6px 10px;font-size:20px;border-radius:4px;color:#d8d0ea;white-space:nowrap}
+    .pill b{color:#fff3c9;margin-left:5px;font-size:22px}
+    .pill.gold b{color:#ffd36f}
+    .pill.type-normal{border-color:#7a8a7a;color:#b7e0b7}
+    .pill.type-elite{border-color:#5a8fd8;color:#9fd0ff;box-shadow:0 0 8px rgba(77,163,255,.25)}
+    .pill.type-hard{border-color:#d86a6a;color:#ffb0b0;box-shadow:0 0 8px rgba(255,107,107,.25)}
+    .target-box{background:radial-gradient(ellipse at top,#3b2a14,#1a130d);border:3px solid #e0a84a;padding:8px 28px 6px;text-align:center;border-radius:6px;min-width:160px;box-shadow:0 0 18px rgba(255,200,87,.2),inset 0 0 20px rgba(255,180,60,.08)}
+    .target-label{font-size:14px;color:#e7c98c;letter-spacing:2px;font-family:'Press Start 2P',monospace;margin-bottom:4px}
+    .target-value{font-family:'Press Start 2P',monospace;font-size:34px;color:#ffd86b;text-shadow:2px 2px 0 #5a3200;line-height:1.1}
+
+    .layout{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:280px minmax(320px,620px) 280px;gap:14px;align-items:start}
+    .panel{background:linear-gradient(180deg,#251e35,#191425);border:2px solid #5f5282;border-radius:6px;padding:12px;min-height:260px;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+    .panel-title{font-family:'Press Start 2P',monospace;font-size:11px;color:#f0d78a;margin-bottom:10px;line-height:1.5;border-bottom:1px solid #4e4168;padding-bottom:8px}
+    .item-list,.active-list,.synergy-list{display:flex;flex-direction:column;gap:8px}
+    .empty{color:#8f86a3;font-size:17px;padding:8px 4px;font-style:italic}
+    .item-card{background:#171221;border:2px solid #5a4e74;border-radius:4px;padding:8px;display:flex;gap:8px;align-items:flex-start;position:relative}
+    .item-card .icon{font-size:22px;line-height:1;width:28px;text-align:center;flex-shrink:0;margin-top:2px}
+    .item-card .name{font-size:18px;color:#f2ead8;line-height:1.1;margin-bottom:2px}
+    .item-card .rarity{font-size:14px;text-transform:uppercase;letter-spacing:.5px}
+    .item-card.rarity-common{border-color:#7a828a}.item-card.rarity-rare{border-color:#4da3ff;box-shadow:inset 0 0 10px rgba(77,163,255,.1)}
+    .item-card.rarity-epic{border-color:#b06cff;box-shadow:inset 0 0 10px rgba(176,108,255,.12)}
+    .item-card.rarity-legendary{border-color:#ffc857;box-shadow:0 0 10px rgba(255,200,87,.2),inset 0 0 12px rgba(255,200,87,.1)}
+    .rarity-common .rarity{color:#b8bec5}.rarity-rare .rarity{color:#7dc0ff}.rarity-epic .rarity{color:#d0a0ff}.rarity-legendary .rarity{color:#ffd97a}
+    .item-card .tooltip{display:none;position:absolute;left:100%;top:0;margin-left:8px;width:250px;background:#100d18;border:2px solid #8a7ab0;padding:10px;border-radius:4px;z-index:50;font-size:16px;line-height:1.25;color:#e7defa;box-shadow:0 8px 20px rgba(0,0,0,.6);pointer-events:none}
+    .item-card:hover .tooltip{display:block}
+    .right-panel .item-card .tooltip{right:100%;left:auto;margin-left:0;margin-right:8px}
+    .tooltip .tt-name{font-size:19px;color:#fff2bf;margin-bottom:4px}.tooltip .tt-desc{color:#d8d0ea;margin-bottom:6px}.tooltip .tt-syn{color:#a9f0b2;font-size:15px}
+    .active-card{cursor:pointer}.active-card.on-cooldown{opacity:.6;cursor:default}.active-card .cooldown{font-size:15px;color:#ffcc88;margin-top:2px}.active-card.ready .cooldown{color:#8affad}
+    .active-card.targeting{outline:2px solid #ffd86b;box-shadow:0 0 14px rgba(255,216,107,.5)}
+    .synergy-card{background:#182418;border:1px solid #5ea86a;color:#c9f2cf;padding:6px 8px;border-radius:4px;font-size:16px;line-height:1.2}
+    .synergy-card .s-name{color:#a6ffb2;font-size:17px}
+    .run-stats{font-size:18px;color:#ddd3ef;line-height:1.5}
+    .run-stats div{display:flex;justify-content:space-between;border-bottom:1px dashed #3f3558;padding:3px 0}
+    .run-stats span{color:#ffdca0}
+
+    .board-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+    .mods{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:28px;width:100%}
+    .mod-chip{background:#3a1e24;border:1px solid #d46a6a;color:#ffcbcb;padding:4px 8px;font-size:15px;border-radius:3px}
+    .mod-chip.buff{background:#1e3325;border-color:#66c27e;color:#caffd6}
+    .board-frame{width:100%;max-width:560px;aspect-ratio:1/1;background:#2b223b;border:4px solid #7a6aa0;border-radius:8px;box-shadow:0 0 0 3px #1a1425,0 10px 0 rgba(0,0,0,.35),0 20px 30px rgba(0,0,0,.4);padding:10px;position:relative}
+    .grid{width:100%;height:100%;display:grid;gap:10px;position:relative}
+    .cell{background:#3a304f;border:2px solid #5e4f7a;border-radius:6px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;min-width:0}
+    .cell.blocked{background:#3a2a2a;border-color:#8a5050}
+    .cell.hazard{background:#3a1f2f;border-color:#cc6688}
+    .cell .mark{font-family:'Press Start 2P',monospace;font-size:20px;opacity:.8}
+    .cell.blocked .mark{color:#c88888}.cell.hazard .mark{color:#ff99aa}
+    .tile{position:absolute;inset:4px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:'Press Start 2P',monospace;font-weight:700;border:2px solid rgba(255,255,255,.15);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2);transition:transform .08s;z-index:2;animation:pop .12s ease-out}
+    @keyframes pop{from{transform:scale(.5);opacity:.4}to{transform:scale(1);opacity:1}}
+    .tile .v{line-height:1}
+    .chest{position:absolute;inset:4px;border-radius:6px;background:#1a1422;border:3px solid #888;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:3;box-shadow:0 0 10px rgba(0,0,0,.25);animation:pulse 1.2s ease-in-out infinite}
+    @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+    .chest .cicon{font-size:24px;line-height:1}.chest .cval{font-size:16px;color:#fff;margin-top:4px;font-family:'Press Start 2P',monospace}
+    .chest .ckind{font-size:11px;color:#d8c8ff;margin-top:3px}
+    .log{width:100%;max-width:560px;min-height:58px;background:#171221;border:2px solid #4f426a;border-radius:4px;padding:8px 10px;font-size:17px;color:#efe2b8;line-height:1.3}
+    .log .msg{margin:2px 0}.log .dim{color:#bfb5d6}
+    .hint{font-size:16px;color:#a89cbe;text-align:center}
+
+    .overlay{position:fixed;inset:0;background:rgba(10,8,16,.78);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+    .modal{background:linear-gradient(180deg,#2b2340,#191425);border:3px solid #8a78b5;border-radius:8px;padding:22px 22px 18px;max-width:900px;width:100%;box-shadow:0 0 0 3px #120f1a,0 20px 50px rgba(0,0,0,.7);max-height:92vh;overflow:auto;text-align:center}
+    .modal h2{font-family:'Press Start 2P',monospace;font-size:22px;color:#ffd86f;margin:0 0 8px;line-height:1.4}
+    .modal .msub{color:#d8ceea;font-size:20px;margin-bottom:16px}
+    .cards{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+    .reward-card{width:220px;background:#171221;border:2px solid #6a5f86;border-radius:6px;padding:12px;cursor:pointer;text-align:left}
+    .reward-card:hover{transform:translateY(-3px);filter:brightness(1.12)}
+    .reward-card .r-icon{font-size:30px;margin-bottom:6px}.reward-card .r-name{font-size:20px;color:#fff1c9;margin-bottom:4px}
+    .reward-card .r-rarity{font-size:14px;margin-bottom:6px;text-transform:uppercase}.reward-card .r-desc{font-size:16px;color:#d8d0ea;line-height:1.25;min-height:42px}
+    .reward-card.rarity-common{border-color:#8a929a}.reward-card.rarity-rare{border-color:#4da3ff;box-shadow:0 0 12px rgba(77,163,255,.15)}
+    .reward-card.rarity-epic{border-color:#b06cff;box-shadow:0 0 14px rgba(176,108,255,.2)}.reward-card.rarity-legendary{border-color:#ffc857;box-shadow:0 0 18px rgba(255,200,87,.25)}
+    .modal-actions{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+    .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:16px 0;text-align:left}
+    .sum-item{background:#171221;border:1px solid #5a4e74;padding:10px;border-radius:4px}
+    .sum-item .label{color:#bfb5d6;font-size:16px}.sum-item .value{color:#ffdca0;font-size:26px;margin-top:2px}
+
+    @media (max-width:1180px){.layout{grid-template-columns:1fr;max-width:760px}.left-panel{order:2}.board-wrap{order:1}.right-panel{order:3}.item-card .tooltip,.right-panel .item-card .tooltip{left:0;right:auto;top:100%;margin:6px 0 0 0;width:min(260px,70vw)}}
+    @media (max-width:700px){.logo{font-size:24px}.target-value{font-size:28px}.target-box{min-width:120px;padding:6px 16px}.modal h2{font-size:16px}.reward-card{width:100%;max-width:320px}.grid{gap:8px}.board-frame{padding:8px}}
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="menu" class="screen">
+    <div class="menu-card">
+      <div class="logo">2048: ROGUE DESCENT</div>
+      <div class="sub">Соединяй числа. Открывай сундуки. Собирай безумные синергии.</div>
+      <div class="menu-stats">
+        <div class="stat-pill">Лучший Ante: <b id="m-ante">1</b></div>
+        <div class="stat-pill">Лучшая плитка: <b id="m-tile">2</b></div>
+        <div class="stat-pill">Мета-монеты: <b id="m-coins">0</b></div>
+      </div>
+      <button id="btn-start" class="btn primary big">Новый забег</button>
+      <button id="btn-how" class="btn">Как играть</button>
+      <div id="how" class="how hidden">
+        <p><b>Цель:</b> собери целевое число на плитке, чтобы пройти уровень.</p>
+        <p><b>Управление:</b> WASD / стрелки — двигать плитки. Клик по активному предмету — использовать. Клик по плитке — когда предмет просит цель.</p>
+        <p><b>Сундуки:</b> подведи плитку с нужным числом к сундуку, чтобы открыть его и получить предмет/золото.</p>
+        <p><b>Забег:</b> ходы ограничены. Если ходы кончились до цели — забег окончен. Между уровнями выбирай награды и собирай синергии.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="game" class="hidden">
+    <div class="hud">
+      <div class="hud-left">
+        <div class="hud-title">2048: ROGUE DESCENT</div>
+        <div class="hud-row">
+          <div class="pill">Ante <b id="h-ante">1</b></div>
+          <div class="pill">Уровень <b id="h-level">1</b></div>
+          <div class="pill type-normal" id="h-type">Обычный</div>
+        </div>
+      </div>
+      <div class="hud-center">
+        <div class="target-box"><div class="target-label">ЦЕЛЬ</div><div class="target-value" id="h-target">8</div></div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-row">
+          <div class="pill">Ходы <b id="h-moves">20</b></div>
+          <div class="pill gold">Золото <b id="h-gold">0</b></div>
+          <div class="pill">Сундуки <b id="h-chests">0</b></div>
+        </div>
+        <div class="hud-row"><button id="btn-menu" class="btn small danger">В меню</button></div>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="panel left-panel">
+        <div class="panel-title">Пассивные предметы</div>
+        <div id="passives" class="item-list"></div>
+        <div class="panel-title" style="margin-top:12px;">Синергии</div>
+        <div id="synergies" class="synergy-list"></div>
+      </div>
+
+      <div class="board-wrap">
+        <div id="mods" class="mods"></div>
+        <div class="board-frame"><div id="grid" class="grid"></div></div>
+        <div id="log" class="log"></div>
+        <div class="hint">WASD / Стрелки — ход. Клик по активному предмету — использовать.</div>
+      </div>
+
+      <div class="panel right-panel">
+        <div class="panel-title">Активные предметы</div>
+        <div id="actives" class="active-list"></div>
+        <div class="panel-title" style="margin-top:12px;">Статистика забега</div>
+        <div id="stats" class="run-stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay" class="overlay hidden"></div>
+</div>
+<script>
+// ===== DATA =====
+const RARITY_COLORS = { common:'#9aa0a6', rare:'#4da3ff', epic:'#b06cff', legendary:'#ffc857' };
+const RARITY_LABEL = { common:'Обычный', rare:'Редкий', epic:'Эпический', legendary:'Легендарный' };
+const RARITIES = ['common','rare','epic','legendary'];
+
+const ITEMS = [
+  {id:'magnet',name:'Магнит',description:'Новые плитки чаще появляются рядом с крупными числами.',rarity:'common',type:'passive',icon:'🧲'},
+  {id:'lucky_coin',name:'Удачная монета',description:'Повышает шанс появления редких сундуков.',rarity:'common',type:'passive',icon:'🪙'},
+  {id:'math_genius',name:'Математический гений',description:'Чаще появляются плитки 4 и 8 вместо 2.',rarity:'common',type:'passive',icon:'🧠'},
+  {id:'clover',name:'Клевер',description:'Сундуки появляются немного чаще.',rarity:'common',type:'passive',icon:'🍀'},
+  {id:'battery',name:'Батарейка',description:'Создание числа 128 даёт +1 ход (раз за уровень).',rarity:'common',type:'passive',icon:'🔋'},
+  {id:'golden_cube',name:'Золотой куб',description:'Увеличивает получаемое золото на 25%.',rarity:'rare',type:'passive',icon:'🟨'},
+  {id:'doubler',name:'Двойник',description:'10% шанс при слиянии создать бонусную плитку.',rarity:'rare',type:'passive',icon:'👥'},
+  {id:'slower',name:'Замедлитель',description:'Опасные клетки появляются реже.',rarity:'rare',type:'passive',icon:'⏳'},
+  {id:'calculator',name:'Калькулятор',description:'Каждое 5-е слияние не тратит ход.',rarity:'rare',type:'passive',icon:'🧮'},
+  {id:'clock',name:'Часы',description:'Даёт +3 хода в начале каждого уровня.',rarity:'rare',type:'passive',icon:'⏰'},
+  {id:'cursed_crown',name:'Проклятая корона',description:'Награды лучше, но на уровнях на 2 хода меньше.',rarity:'epic',type:'passive',icon:'👑'},
+  {id:'black_hole',name:'Чёрная дыра',description:'Каждые 8 слияний поглощает мелкую плитку и даёт +1 золото.',rarity:'epic',type:'passive',icon:'🕳️'},
+  {id:'golden_heart',name:'Золотое сердце',description:'Один раз за забег спасает от поражения (+5 ходов).',rarity:'epic',type:'passive',icon:'💛'},
+  {id:'infinity',name:'Бесконечность',description:'5% шанс: ход не тратится и +2 золота.',rarity:'legendary',type:'passive',icon:'♾️'},
+  {id:'chaos_heart',name:'Сердце хаоса',description:'В начале уровня даёт случайный бафф.',rarity:'legendary',type:'passive',icon:'💜'},
+
+  {id:'rewind',name:'Перемотка',description:'Отменяет последнее действие.',rarity:'rare',type:'active',cooldown:6,icon:'⏪'},
+  {id:'magic_blast',name:'Магический взрыв',description:'Уничтожает до 3 мелких плиток.',rarity:'common',type:'active',cooldown:5,icon:'💥'},
+  {id:'doubler_active',name:'Удвоитель',description:'Удваивает выбранную плитку (клик по плитке).',rarity:'rare',type:'active',cooldown:5,icon:'✨'},
+  {id:'shuffle',name:'Перестановка',description:'Перемешивает все плитки на поле.',rarity:'common',type:'active',cooldown:6,icon:'🔀'},
+  {id:'freeze',name:'Заморозка',description:'На 3 хода убирает опасности и блокирует их появление.',rarity:'rare',type:'active',cooldown:7,icon:'❄️'},
+  {id:'alchemy',name:'Алхимия',description:'Превращает 2 случайные плитки в плитки вдвое больше.',rarity:'epic',type:'active',cooldown:6,icon:'⚗️'},
+  {id:'teleport',name:'Телепортация',description:'Переносит случайную плитку на свободную клетку.',rarity:'common',type:'active',cooldown:4,icon:'🌀'},
+  {id:'golden_touch',name:'Золотое касание',description:'Следующий открытый сундук даст двойную награду.',rarity:'epic',type:'active',cooldown:8,icon:'🖐️'},
+];
+const ITEM_MAP = Object.fromEntries(ITEMS.map(i=>[i.id,i]));
+const getItem = (id)=>ITEM_MAP[id];
+
+const SYNERGIES = [
+  {id:'magnet_coin',name:'Магнитное поле удачи',description:'Магнит + Удачная монета: редкие сундуки появляются заметно чаще.',requires:['magnet','lucky_coin']},
+  {id:'doubler_genius',name:'Двойная теория',description:'Двойник + Математический гений: шанс бонусной плитки выше.',requires:['doubler','math_genius']},
+  {id:'crown_cube',name:'Золотая жадность',description:'Проклятая корона + Золотой куб: больше золота, но -1 ход.',requires:['cursed_crown','golden_cube']},
+  {id:'hole_doubler',name:'Гравитационный рывок',description:'Чёрная дыра + Удвоитель: Удвоитель перезаряжается быстрее.',requires:['black_hole','doubler_active']},
+  {id:'battery_clock',name:'Лишний цикл',description:'Батарейка + Часы: +1 ход в начале уровня.',requires:['battery','clock']},
+];
+
+const LEVEL_MODIFIERS = {
+  small_board:{id:'small_board',name:'Теснота',description:'Поле уменьшено до 3x3.'},
+  fewer_moves:{id:'fewer_moves',name:'Цейтнот',description:'На 4 хода меньше.'},
+  no_up:{id:'no_up',name:'Без подъёма',description:'Движение вверх запрещено.'},
+  more_blocked:{id:'more_blocked',name:'Завал',description:'На поле больше заблокированных клеток.'},
+  greedy_chests:{id:'greedy_chests',name:'Жадные сундуки',description:'Сундуки требуют большее число.'},
+  unstable:{id:'unstable',name:'Нестабильность',description:'После хода случайная плитка может ослабнуть.'},
+  fog:{id:'fog',name:'Туман',description:'Новые плитки чаще мелкие.'},
+  double_target:{id:'double_target',name:'Амбиция',description:'Цель уровня выше на один шаг.'},
+};
+
+const CHEST_KIND_LABEL = {normal:'Обычный',explosive:'Взрывной',golden:'Золотой',cursed:'Проклятый',mimic:'Мимик',double:'Двойной',unstable:'Нестабильный',lucky:'Удачливый',greedy:'Жадности'};
+// ===== UTIL / RNG =====
+class RNG {
+  constructor(seed){ this.seed = (seed ?? Math.floor(Math.random()*2**31))>>>0; }
+  next(){ let x=this.seed||123456789; x^=x<<13; x>>>=0; x^=x>>>17; x>>>=0; x^=x<<5; x>>>=0; this.seed=x>>>0; return this.seed/0xffffffff; }
+  int(min,max){ return Math.floor(this.next()*(max-min+1))+min; }
+  pick(arr){ return arr[Math.floor(this.next()*arr.length)]; }
+  chance(p){ return this.next()<p; }
+  shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(this.next()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+}
+const uid = (()=>{let n=1; return ()=>n++; })();
+function clone(obj){ return JSON.parse(JSON.stringify(obj)); }
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+// ===== LEVELS =====
+function targetForLevel(i){ return Math.pow(2, i+2); } // 1->8
+function anteForLevel(i){ return Math.floor((i-1)/3)+1; }
+function levelTypeFor(i){ const pos=((i-1)%3)+1; if(pos===2) return 'elite'; if(pos===3) return 'hard'; return 'normal'; }
+function movesForLevel(i,type){
+  let base = 22 + (i-1) * 7; // +7 ходов за каждый новый уровень
+  if(type==='elite') base -= 2;
+  if(type==='hard') base -= 3;
+  return Math.max(12, base);
+}
+function rewardForLevel(type,ante){ const base=8+ante*3; if(type==='elite') return Math.round(base*1.6); if(type==='hard') return Math.round(base*2.4); return base; }
+function pickModifiers(type,ante,rng){ if(type==='normal') return []; const pool = type==='elite'? ['fewer_moves','more_blocked','greedy_chests','fog'] : ['small_board','fewer_moves','no_up','more_blocked','greedy_chests','unstable','double_target']; const count = (type==='elite' ? (ante>=3?2:1) : (ante>=4?2:1)); return rng.shuffle(pool).slice(0,count); }
+function buildLevel(index,rng){
+  const type=levelTypeFor(index); const ante=anteForLevel(index);
+  const modifiers=pickModifiers(type,ante,rng);
+  let gridSize = modifiers.includes('small_board') ? 3 : 4;
+  let target = targetForLevel(index); if(modifiers.includes('double_target')) target*=2;
+  let moves = movesForLevel(index,type); if(modifiers.includes('fewer_moves')) moves-=4; if(gridSize===3) moves+=4;
+  return {index,ante,type,target,moves:Math.max(8,moves),gridSize,modifiers,rewardGold:rewardForLevel(type,ante)};
+}
+function levelTypeLabel(t){ return t==='normal'?'Обычный':t==='elite'?'Элитный':'Сложный'; }
+
+// ===== CHESTS =====
+function rarityRoll(rng, ante, luck, type){
+  let wC=60,wR=28,wE=10,wL=2;
+  wR+=ante*2; wE+=ante*1.5; wL+=Math.max(0,ante-1)*0.8; wC-=ante*3;
+  if(type==='elite'){wR+=8;wE+=5;wL+=2;wC-=15;} if(type==='hard'){wR+=10;wE+=8;wL+=4;wC-=22;}
+  wR+=luck*8; wE+=luck*5; wL+=luck*2; wC-=luck*15; wC=Math.max(5,wC);
+  const total=wC+wR+wE+wL; const roll=rng.next()*total;
+  if(roll<wL) return 'legendary'; if(roll<wL+wE) return 'epic'; if(roll<wL+wE+wR) return 'rare'; return 'common';
+}
+function chestKindFor(rarity,rng){
+  const r=rng.next();
+  if(rarity==='legendary'){ if(r<0.25) return 'double'; if(r<0.45) return 'golden'; if(r<0.60) return 'lucky'; if(r<0.75) return 'greedy'; return 'normal'; }
+  if(rarity==='epic'){ if(r<0.20) return 'golden'; if(r<0.35) return 'double'; if(r<0.48) return 'unstable'; if(r<0.58) return 'cursed'; if(r<0.68) return 'lucky'; return 'normal'; }
+  if(rarity==='rare'){ if(r<0.15) return 'golden'; if(r<0.28) return 'explosive'; if(r<0.38) return 'unstable'; if(r<0.46) return 'mimic'; return 'normal'; }
+  if(r<0.12) return 'explosive'; if(r<0.20) return 'mimic'; if(r<0.28) return 'unstable'; return 'normal';
+}
+function requiredValueFor(rarity,ante,rng,greedy){
+  const base={common:16,rare:32,epic:64,legendary:128}[rarity];
+  let v=base + Math.max(0,ante-2)*8; if(rng.chance(0.25)) v*=2; if(greedy) v*=2;
+  const cap=Math.pow(2, 10+Math.min(4,ante)); return Math.min(v,cap);
+}
+function createChest(row,col,rng,ante,luck,type,forceRarity){
+  const rarity = forceRarity || rarityRoll(rng,ante,luck,type);
+  const kind = chestKindFor(rarity,rng);
+  const requiredValue = requiredValueFor(rarity,ante,rng,kind==='greedy');
+  return {id:uid(),row,col,requiredValue,rarity,kind,opened:false};
+}
+// ===== GRID =====
+class GridModel {
+  constructor(size,rng){ this.size=size; this.rng=rng; this.tiles=[]; this.chests=[]; this.resetCells(); }
+  resetCells(){ this.cells = Array.from({length:this.size},()=>Array.from({length:this.size},()=>({kind:'empty'}))); }
+  cloneTiles(){ return this.tiles.map(t=>({...t})); }
+  tileAt(r,c){ return this.tiles.find(t=>t.row===r && t.col===c); }
+  chestAt(r,c){ return this.chests.find(ch=>!ch.opened && ch.row===r && ch.col===c); }
+  isFree(r,c){ if(r<0||r>=this.size||c<0||c>=this.size) return false; if(this.cells[r][c].kind==='blocked') return false; if(this.chestAt(r,c)) return false; if(this.tileAt(r,c)) return false; return true; }
+  emptyCells(){ const out=[]; for(let r=0;r<this.size;r++) for(let c=0;c<this.size;c++) if(this.isFree(r,c)) out.push({r,c}); return out; }
+  spawnTile(preferHigh=0, magnet=false){
+    const empties=this.emptyCells(); if(!empties.length) return null;
+    const roll=this.rng.next(); let value=2; const p4=Math.min(0.35,0.1+preferHigh); const p8=Math.min(0.12,preferHigh*0.4);
+    if(roll<p8) value=8; else if(roll<p8+p4) value=4;
+    let cell=this.rng.pick(empties);
+    if(magnet && this.tiles.length){
+      const maxVal=Math.max(...this.tiles.map(t=>t.value));
+      const anchor=this.rng.pick(this.tiles.filter(t=>t.value===maxVal));
+      let best=cell, bestD=999;
+      for(const e of empties){ const d=Math.abs(e.r-anchor.row)+Math.abs(e.c-anchor.col); if(d<bestD){bestD=d; best=e;} }
+      if(this.rng.chance(0.6)) cell=best;
+    }
+    const tile={id:uid(),value,row:cell.r,col:cell.c,isNew:true}; this.tiles.push(tile); return tile;
+  }
+  spawnInitial(n=2,preferHigh=0){ for(let i=0;i<n;i++) this.spawnTile(preferHigh,false); }
+  dirVec(dir){ const rows=[...Array(this.size).keys()]; const cols=[...Array(this.size).keys()]; if(dir==='down') rows.reverse(); if(dir==='right') cols.reverse(); const map={up:{dr:-1,dc:0},down:{dr:1,dc:0},left:{dr:0,dc:-1},right:{dr:0,dc:1}}; return {...map[dir],rows,cols}; }
+  maxTile(){ return this.tiles.reduce((m,t)=>Math.max(m,t.value),0); }
+  canMove(){
+    if(this.emptyCells().length>0) return true;
+    for(const t of this.tiles){ for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nr=t.row+dr,nc=t.col+dc; if(nr<0||nr>=this.size||nc<0||nc>=this.size) continue; if(this.cells[nr][nc].kind==='blocked') continue;
+      const other=this.tileAt(nr,nc); if(other && other.value===t.value) return true;
+      const chest=this.chestAt(nr,nc); if(chest && t.value>=chest.requiredValue) return true;
+    }} return false;
+  }
+  move(dir, opts){
+    const {dr,dc,rows,cols}=this.dirVec(dir);
+    const openedChests=[]; let moved=false, merges=0, gainedScore=0, maxSeen=this.maxTile();
+    for(const t of this.tiles){ t.mergedFrom=false; t.isNew=false; }
+    const order=[]; for(const r of rows) for(const c of cols){ const t=this.tileAt(r,c); if(t) order.push(t); }
+    const removed=new Set(); const placed=[];
+    for(const tile of order){
+      if(removed.has(tile.id)) continue;
+      let r=tile.row,c=tile.col,nr=r+dr,nc=c+dc,targetR=r,targetC=c,merged=false,openedChest=null;
+      while(nr>=0&&nr<this.size&&nc>=0&&nc<this.size){
+        if(this.cells[nr][nc].kind==='blocked') break;
+        const chest=this.chestAt(nr,nc);
+        if(chest){ if(tile.value>=chest.requiredValue){ targetR=nr; targetC=nc; openedChest=chest; } break; }
+        const occ=placed.find(p=>p.row===nr&&p.col===nc);
+        if(occ){ if(occ.value===tile.value && !occ.mergedFrom){ targetR=nr; targetC=nc; merged=true; } break; }
+        targetR=nr; targetC=nc; nr+=dr; nc+=dc;
+      }
+      if(openedChest){
+        moved = moved || (targetR!==r||targetC!==c);
+        removed.add(tile.id);
+        if(!openedChest.opened){ openedChest.opened=true; openedChests.push(openedChest); }
+        if(tile.value>maxSeen) maxSeen=tile.value;
+        continue;
+      }
+      if(merged){
+        const target=placed.find(p=>p.row===targetR&&p.col===targetC);
+        moved=true; removed.add(tile.id); target.value*=2; target.mergedFrom=true; merges++; gainedScore+=target.value;
+        if(target.value>maxSeen) maxSeen=target.value;
+      } else {
+        if(targetR!==r||targetC!==c) moved=true;
+        removed.add(tile.id); placed.push({...tile,row:targetR,col:targetC}); if(tile.value>maxSeen) maxSeen=tile.value;
+      }
+    }
+    this.tiles=placed;
+    let spawned=null;
+    if(moved && opts.spawn){ spawned=this.spawnTile(opts.preferHigh, opts.magnet); if(spawned && spawned.value>maxSeen) maxSeen=spawned.value; }
+    return {moved,merges,gainedScore,spawned,openedChests,newMax:Math.max(maxSeen,this.maxTile())};
+  }
+  removeTile(id){ this.tiles=this.tiles.filter(t=>t.id!==id); }
+  randomTile(pred){ const pool=pred?this.tiles.filter(pred):this.tiles; if(!pool.length) return null; return this.rng.pick(pool); }
+  addSpecificTile(value){ const empties=this.emptyCells(); if(!empties.length) return null; const cell=this.rng.pick(empties); const tile={id:uid(),value,row:cell.r,col:cell.c,isNew:true}; this.tiles.push(tile); return tile; }
+  shuffleTiles(){ const empties=this.emptyCells(); const positions=this.tiles.map(t=>({r:t.row,c:t.col})).concat(empties); const sh=this.rng.shuffle(positions); this.tiles.forEach((t,i)=>{t.row=sh[i].r; t.col=sh[i].c;}); }
+  placeChest(chest){ const existing=this.tileAt(chest.row,chest.col); if(existing) this.removeTile(existing.id); this.chests.push(chest); }
+}
+// ===== STATE =====
+const META_KEY='rogue2048_meta_v1';
+const DEFAULT_META={coins:0,totalRuns:0,bestAnte:1,bestTile:2,unlockedItems:ITEMS.map(i=>i.id),achievements:[]};
+function loadMeta(){ try{ const raw=localStorage.getItem(META_KEY); if(!raw) return clone(DEFAULT_META); return {...clone(DEFAULT_META),...JSON.parse(raw)}; }catch{return clone(DEFAULT_META);} }
+function saveMeta(m){ localStorage.setItem(META_KEY, JSON.stringify(m)); }
+function freshStats(){ return {maxTile:2,merges:0,chestsOpened:0,itemsGained:0,goldEarned:0,levelsCleared:0,synergiesFound:0}; }
+
+class GameState {
+  constructor(){ this.meta=loadMeta(); this.rng=new RNG(); this.resetRunFields(); }
+  resetRunFields(){
+    this.level=null; this.grid=null; this.movesLeft=0; this.gold=0;
+    this.passiveItems=[]; this.activeItems=[]; this.maxActiveSlots=2;
+    this.stats=freshStats(); this.pendingReward=null; this.runOver=false;
+    this.messages=[]; this.goldenHeartUsed=false; this.battery128UsedThisLevel=false;
+    this.goldenTouchArmed=false; this.freezeHazardsMoves=0; this.bannedDir=null;
+    this.undoSnap=null; this.targetingItemId=null; this.activeSynergies=[]; this.legendaryChestOpenedThisRun=false;
+    this.shopBonusMovesNextLevel=0;
+    this.pendingBonusChestRarity=null;
+  }
+  startRun(){
+    this.rng=new RNG(); this.resetRunFields(); this.meta.totalRuns=(this.meta.totalRuns||0)+1; saveMeta(this.meta); this.startLevel(1);
+  }
+  hasPassive(id){ return this.passiveItems.some(i=>i.defId===id); }
+  hasActive(id){ return this.activeItems.some(i=>i.defId===id); }
+  hasItem(id){ return this.hasPassive(id)||this.hasActive(id); }
+  hasSynergyEffect(name){ // map by id
+    const map={magnet_coin:'luck_magnet',doubler_genius:'double_genius',crown_cube:'greed',hole_doubler:'gravity',battery_clock:'extra_move'};
+    return this.activeSynergies.some(sid=>map[sid]===name);
+  }
+  luckBonus(){ let b=0; if(this.hasPassive('lucky_coin')) b+=1; if(this.hasPassive('clover')) b+=0.5; if(this.hasPassive('chaos_heart')) b+=0.5; if(this.hasSynergyEffect('luck_magnet')) b+=1.5; return b; }
+  spawnHighBonus(){ let b=0; if(this.hasPassive('math_genius')) b+=0.12; if(this.level?.modifiers.includes('fog')) b-=0.08; return b; }
+
+  startLevel(index){
+    this.level=buildLevel(index,this.rng);
+    this.bannedDir=this.level.modifiers.includes('no_up')?'up':null;
+    this.grid=new GridModel(this.level.gridSize,this.rng);
+    this.movesLeft=this.level.moves;
+    this.battery128UsedThisLevel=false; this.freezeHazardsMoves=0; this.undoSnap=null; this.pendingReward=null; this.targetingItemId=null;
+    if(this.hasPassive('clock')) this.movesLeft+=3;
+    if(this.hasSynergyEffect('extra_move')) this.movesLeft+=1;
+    if(this.hasPassive('cursed_crown')) this.movesLeft-=2;
+    if(this.hasSynergyEffect('greed')) this.movesLeft-=1;
+    this.movesLeft=Math.max(5, this.movesLeft + this.shopBonusMovesNextLevel);
+    this.shopBonusMovesNextLevel=0;
+    this.setupSpecialCells();
+    this.grid.spawnInitial(2,this.spawnHighBonus());
+    // сундуки не спавним в начале раунда — они появляются как специальные плитки при ходах
+    if(this.hasPassive('chaos_heart')){
+      const buff=this.rng.pick(['gold','moves','chest']);
+      if(buff==='gold'){ this.gold+=5; this.messages.push('Сердце хаоса: +5 золота.'); }
+      else if(buff==='moves'){ this.movesLeft+=2; this.messages.push('Сердце хаоса: +2 хода.'); }
+      else { this.pendingBonusChestRarity='rare'; this.messages.push('Сердце хаоса: скоро появится редкий сундук!'); }
+    }
+  }
+  shuffledCells(){ const out=[]; for(let r=0;r<this.grid.size;r++) for(let c=0;c<this.grid.size;c++) out.push({r,c}); return this.rng.shuffle(out); }
+  setupSpecialCells(){
+    const g=this.grid; const modCount=this.level.modifiers.includes('more_blocked') ? (g.size===3?1:2) : (this.level.type==='hard'?1:0);
+    let placed=0; for(const cell of this.shuffledCells()){ if(placed>=modCount) break; if(cell.r===Math.floor(g.size/2)&&cell.c===Math.floor(g.size/2)) continue; g.cells[cell.r][cell.c]={kind:'blocked'}; placed++; }
+    if(this.freezeHazardsMoves<=0 && !this.hasPassive('slower')){
+      if(this.level.type==='hard'){ for(const cell of this.shuffledCells()){ if(g.cells[cell.r][cell.c].kind==='empty'){ g.cells[cell.r][cell.c]={kind:'hazard'}; break; } } }
+      else if(this.level.type==='elite' && this.rng.chance(0.35)){ for(const cell of this.shuffledCells()){ if(g.cells[cell.r][cell.c].kind==='empty'){ g.cells[cell.r][cell.c]={kind:'hazard'}; break; } } }
+    }
+  }
+  spawnChest(forceValue=null, forceRarity=null){
+    const empties=this.grid.emptyCells().filter(p=>!(p.r===Math.floor(this.grid.size/2)&&p.c===Math.floor(this.grid.size/2)&&this.grid.tiles.length===0));
+    if(!empties.length) return false;
+    const cell=this.rng.pick(empties);
+    const chest=createChest(cell.r,cell.c,this.rng,this.level.ante,this.luckBonus(),this.level.type,forceRarity);
+    if(forceValue) chest.requiredValue=forceValue;
+    if(this.level.modifiers.includes('greedy_chests')) chest.requiredValue=Math.min(chest.requiredValue*2,4096);
+    this.grid.placeChest(chest);
+    return true;
+  }
+  snapshot(){ this.undoSnap={tiles:this.grid.cloneTiles(), chests:clone(this.grid.chests), movesLeft:this.movesLeft, gold:this.gold, stats:clone(this.stats), cells:clone(this.grid.cells)}; }
+  undo(){ if(!this.undoSnap) return false; this.grid.tiles=this.undoSnap.tiles.map(t=>({...t})); this.grid.chests=clone(this.undoSnap.chests); this.grid.cells=clone(this.undoSnap.cells); this.movesLeft=this.undoSnap.movesLeft; this.gold=this.undoSnap.gold; this.stats=clone(this.undoSnap.stats); this.undoSnap=null; return true; }
+  canMoveDir(dir){ if(this.runOver||this.pendingReward) return false; if(this.bannedDir && dir===this.bannedDir) return false; return this.movesLeft>0; }
+  move(dir){
+    const out={moved:false, merges:0, openedChests:[], messages:[], levelCleared:false, gameOver:false, movesSpent:0};
+    if(!this.canMoveDir(dir)){ if(this.bannedDir && dir===this.bannedDir) out.messages.push('Это направление запрещено модификатором!'); return out; }
+    this.snapshot();
+    const result=this.grid.move(dir,{preferHigh:this.spawnHighBonus(), magnet:this.hasPassive('magnet'), spawn:true});
+    if(!result.moved){ this.undoSnap=null; return out; }
+    out.moved=true; out.merges=result.merges;
+
+    let moveCost=1;
+    if(this.hasPassive('calculator')){
+      const before=Math.floor(this.stats.merges/5); const after=Math.floor((this.stats.merges+result.merges)/5);
+      if(after>before && result.merges>0){ moveCost=0; out.messages.push('Калькулятор: ход бесплатный!'); }
+    }
+    if(this.hasPassive('infinity') && this.rng.chance(0.05)){ moveCost=0; this.gold+=2; out.messages.push('Бесконечность: ход не потрачен, +2 золота!'); }
+    this.movesLeft-=moveCost; out.movesSpent=moveCost;
+    this.stats.merges+=result.merges;
+    if(result.newMax>this.stats.maxTile) this.stats.maxTile=result.newMax;
+
+    if(!this.battery128UsedThisLevel && this.hasPassive('battery') && result.merges>0 && this.grid.tiles.some(t=>t.value===128)){
+      this.battery128UsedThisLevel=true; this.movesLeft+=1; out.messages.push('Батарейка: +1 ход за 128!');
+    }
+    if(this.hasPassive('doubler') && result.merges>0){
+      const chance=this.hasSynergyEffect('double_genius')?0.22:0.10;
+      if(this.rng.chance(chance)){ const t=this.grid.addSpecificTile(this.rng.chance(0.5)?4:2); if(t) out.messages.push('Двойник: бонусная плитка!'); }
+    }
+    if(this.level.modifiers.includes('unstable') && this.rng.chance(0.2)){
+      const target=this.grid.randomTile(t=>t.value>=8 && t.value<=256); if(target){ target.value=Math.max(2,target.value/2); out.messages.push('Нестабильность: плитка ослабла!'); }
+    }
+    if(this.hasPassive('black_hole') && this.stats.merges>0 && this.stats.merges%8===0){
+      const target=this.grid.randomTile(t=>t.value<=32); if(target){ this.grid.removeTile(target.id); this.gold+=1; out.messages.push('Чёрная дыра: -плитка, +1 золото.'); }
+    }
+    if(this.freezeHazardsMoves>0) this.freezeHazardsMoves--;
+    for(const t of this.grid.tiles){ const cell=this.grid.cells[t.row]?.[t.col]; if(cell && cell.kind==='hazard'){ this.movesLeft=Math.max(0,this.movesLeft-1); cell.kind='empty'; out.messages.push('Опасная клетка: -1 ход!'); break; } }
+
+    for(const chest of result.openedChests){ const opened=this.resolveChest(chest); out.openedChests.push(opened); out.messages.push(opened.message); }
+
+    if(this.grid.maxTile()>=this.level.target){
+      out.levelCleared=true; this.stats.levelsCleared++; this.pendingReward=this.buildReward(this.level.type); this.checkSynergies(); this.updateMeta();
+    }
+    // Сундуки появляются во время ходов (как специальная плитка)
+    if(!out.levelCleared){
+      const unopened = this.grid.chests.filter(c=>!c.opened).length;
+      if(this.pendingBonusChestRarity){
+        this.spawnChest(null, this.pendingBonusChestRarity);
+        this.pendingBonusChestRarity = null;
+        out.messages.push('На поле появился бонусный сундук!');
+      } else if(unopened === 0){
+        // сундук появляется при ходе (если на поле нет сундуков)
+        this.spawnChest();
+      } else if(unopened < 2 && (this.hasPassive('clover') || this.level.type!=='normal') && this.rng.chance(0.25)){
+        this.spawnChest();
+      }
+    }
+    if(!out.levelCleared && this.movesLeft<=0){
+      if(this.hasPassive('golden_heart') && !this.goldenHeartUsed){ this.goldenHeartUsed=true; this.movesLeft+=5; out.messages.push('Золотое сердце спасло забег! +5 ходов.'); }
+      else { out.gameOver=true; this.runOver=true; this.finalizeRun(); }
+    }
+    if(!out.levelCleared && !out.gameOver && !this.grid.canMove()){ this.grid.shuffleTiles(); out.messages.push('Тупик — плитки перемешаны!'); }
+    return out;
+  }
+  resolveChest(chest){
+    this.stats.chestsOpened++; if(chest.rarity==='legendary') this.legendaryChestOpenedThisRun=true;
+    const res={chest,gold:0,item:null,extraItem:null,message:''};
+    if(chest.kind==='mimic'){
+      const penalty=this.rng.chance(0.5)?'moves':'hazard';
+      if(penalty==='moves'){ this.movesLeft=Math.max(0,this.movesLeft-2); res.message='Мимик! Сундук-ловушка: -2 хода.'; }
+      else { const empties=this.grid.emptyCells(); if(empties.length){ const cell=this.rng.pick(empties); this.grid.cells[cell.r][cell.c]={kind:'hazard'}; } res.message='Мимик! Появилась опасная клетка.'; }
+      res.gold=2; this.gold+=2; this.stats.goldEarned+=2; return res;
+    }
+    let gold={common:5,rare:10,epic:18,legendary:35}[chest.rarity];
+    if(chest.kind==='golden') gold=Math.round(gold*1.8);
+    if(this.hasPassive('golden_cube')) gold=Math.round(gold*1.25);
+    if(this.hasSynergyEffect('greed')) gold=Math.round(gold*1.35);
+    let prefix='';
+    if(this.goldenTouchArmed){ gold*=2; this.goldenTouchArmed=false; prefix='[Золотое касание] '; }
+    res.gold=gold; this.gold+=gold; this.stats.goldEarned+=gold;
+
+    const item=this.rollItem(chest.rarity, chest.kind==='lucky');
+    if(item){ res.item=item; this.grantItem(item); }
+    if(chest.kind==='double'){ const extra=this.rollItem(chest.rarity,false); if(extra){ res.extraItem=extra; this.grantItem(extra); } }
+
+    let side='';
+    if(chest.kind==='cursed'){
+      const eff=this.rng.pick(['moves','block','none']);
+      if(eff==='moves'){ this.movesLeft=Math.max(1,this.movesLeft-2); side=' Проклятие: -2 хода.'; }
+      else if(eff==='block'){ const empties=this.grid.emptyCells(); if(empties.length){ const cell=this.rng.pick(empties); this.grid.cells[cell.r][cell.c]={kind:'blocked'}; side=' Проклятие: клетка заблокирована.'; } }
+    }
+    if(chest.kind==='explosive'){
+      let cleared=0;
+      for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nr=chest.row+dr,nc=chest.col+dc; if(nr<0||nr>=this.grid.size||nc<0||nc>=this.grid.size) continue; const cell=this.grid.cells[nr][nc]; if(cell.kind==='blocked'||cell.kind==='hazard'){ this.grid.cells[nr][nc]={kind:'empty'}; cleared++; } }
+      if(cleared>0) side += ` Взрыв очистил ${cleared} клетку(и).`;
+    }
+    const kindNames={normal:'сундук',explosive:'взрывной сундук',golden:'золотой сундук',cursed:'проклятый сундук',mimic:'мимик',double:'двойной сундук',unstable:'нестабильный сундук',lucky:'удачливый сундук',greedy:'сундук жадности'};
+    const itemText=res.item?` Предмет: ${res.item.name}.`:'';
+    const extraText=res.extraItem?` Доп.: ${res.extraItem.name}!`:'';
+    res.message=`${prefix}Открыт ${kindNames[chest.kind]||'сундук'}: +${res.gold} золота.${itemText}${extraText}${side}`;
+    return res;
+  }
+
+  rollItem(chestRarity,lucky){
+    const chance={common:0.45,rare:0.7,epic:0.9,legendary:1.0}[chestRarity];
+    if(!this.rng.chance(chance)) return null;
+    let r=this.rng.next(), rarity='common'; const bonus=lucky?0.1:0;
+    if(chestRarity==='legendary') rarity = r < 0.25+bonus ? 'legendary' : r < 0.65 ? 'epic' : 'rare';
+    else if(chestRarity==='epic') rarity = r < 0.10+bonus ? 'legendary' : r < 0.45 ? 'epic' : r < 0.8 ? 'rare' : 'common';
+    else if(chestRarity==='rare') rarity = r < 0.03+bonus ? 'legendary' : r < 0.20 ? 'epic' : r < 0.65 ? 'rare' : 'common';
+    else rarity = r < 0.01+bonus ? 'epic' : r < 0.18 ? 'rare' : 'common';
+    const pool=ITEMS.filter(i=>i.rarity===rarity && this.meta.unlockedItems.includes(i.id));
+    const fallback=ITEMS.filter(i=>this.meta.unlockedItems.includes(i.id) && (i.rarity==='common'||i.rarity==='rare'));
+    const pickFrom=pool.length?pool:(fallback.length?fallback:ITEMS);
+    const nonOwned=pickFrom.filter(i=>i.type==='active' || !this.hasPassive(i.id));
+    return this.rng.pick(nonOwned.length?nonOwned:pickFrom);
+  }
+
+  grantItem(item){
+    if(item.type==='passive'){
+      if(!this.hasPassive(item.id)){ this.passiveItems.push({defId:item.id,cooldownLeft:0}); this.stats.itemsGained++; }
+      else { this.gold+=10; this.stats.goldEarned+=10; this.messages.push(`Дубликат ${item.name} превращён в +10 золота.`); }
+    } else {
+      if(this.activeItems.length < this.maxActiveSlots){ this.activeItems.push({defId:item.id,cooldownLeft:0}); this.stats.itemsGained++; }
+      else { this.activeItems[0]={defId:item.id,cooldownLeft:0}; this.stats.itemsGained++; this.messages.push(`Активный предмет заменён на ${item.name}.`); }
+    }
+    this.checkSynergies(); this.updateMeta();
+  }
+
+  checkSynergies(){
+    for(const syn of SYNERGIES){
+      if(this.activeSynergies.includes(syn.id)) continue;
+      if(syn.requires.every(id=>this.hasItem(id))){ this.activeSynergies.push(syn.id); this.stats.synergiesFound++; this.messages.push(`Синергия: ${syn.name}!`); }
+    }
+  }
+
+  buildReward(levelType){
+    let gold=this.level.rewardGold;
+    if(this.hasPassive('golden_cube')) gold=Math.round(gold*1.25);
+    if(this.hasSynergyEffect('greed')) gold=Math.round(gold*1.35);
+    const choices=[]; const rarityBias=levelType==='hard'?'epic':levelType==='elite'?'rare':'common';
+    for(let i=0;i<3;i++){
+      const item=this.rollItem(rarityBias==='epic'?'epic':rarityBias==='rare'?'rare':'common', levelType!=='normal');
+      if(item && !choices.find(c=>c.id===item.id)) choices.push(item);
+    }
+    while(choices.length<2){ const fb=this.rng.pick(ITEMS.filter(i=>!choices.find(c=>c.id===i.id))); choices.push(fb); }
+    this.gold+=gold; this.stats.goldEarned+=gold;
+    return {gold,choices,source:levelType};
+  }
+  pickReward(itemId){ if(!this.pendingReward) return; const item=getItem(itemId); this.grantItem(item); this.pendingReward=null; }
+  skipReward(){ if(!this.pendingReward) return; this.gold+=5; this.stats.goldEarned+=5; this.pendingReward=null; }
+  nextLevel(){ const next=this.level.index+1; this.startLevel(next); }
+
+  useActive(itemId){
+    const owned=this.activeItems.find(a=>a.defId===itemId);
+    if(!owned) return {ok:false,message:'Предмет не найден.'};
+    if(owned.cooldownLeft>0) return {ok:false,message:`Перезарядка: ${owned.cooldownLeft} ход.`};
+    if(this.runOver||this.pendingReward) return {ok:false,message:'Сейчас нельзя использовать предмет.'};
+    const def=getItem(itemId);
+    switch(def.id){
+      case 'rewind': { const ok=this.undo(); if(!ok) return {ok:false,message:'Нечего отменять.'}; owned.cooldownLeft=def.cooldown; return {ok:true,message:'Перемотка: ход отменён.'}; }
+      case 'magic_blast': { let removed=0; for(let i=0;i<3;i++){ const t=this.grid.randomTile(x=>x.value<=32); if(t){ this.grid.removeTile(t.id); removed++; } } if(!removed) return {ok:false,message:'Нет подходящих плиток.'}; owned.cooldownLeft=def.cooldown; return {ok:true,message:`Магический взрыв: уничтожено ${removed}.`}; }
+      case 'doubler_active': { this.targetingItemId='doubler_active'; return {ok:true,message:'Кликните по плитке для удвоения.',needsTarget:true}; }
+      case 'shuffle': { this.grid.shuffleTiles(); owned.cooldownLeft=def.cooldown; return {ok:true,message:'Перестановка выполнена.'}; }
+      case 'freeze': { this.freezeHazardsMoves=3; for(let r=0;r<this.grid.size;r++) for(let c=0;c<this.grid.size;c++) if(this.grid.cells[r][c].kind==='hazard') this.grid.cells[r][c].kind='empty'; owned.cooldownLeft=def.cooldown; return {ok:true,message:'Заморозка: 3 хода без опасностей.'}; }
+      case 'alchemy': { let changed=0; for(let i=0;i<2;i++){ const t=this.grid.randomTile(x=>x.value<=256); if(t){ t.value*=2; changed++; } } if(!changed) return {ok:false,message:'Нет плиток для алхимии.'}; owned.cooldownLeft=def.cooldown; if(this.grid.maxTile()>this.stats.maxTile) this.stats.maxTile=this.grid.maxTile(); return {ok:true,message:`Алхимия: улучшено ${changed}.`}; }
+      case 'teleport': { const t=this.grid.randomTile(); if(!t) return {ok:false,message:'Нет плиток.'}; const empties=this.grid.emptyCells(); if(!empties.length) return {ok:false,message:'Нет свободных клеток.'}; const cell=this.rng.pick(empties); t.row=cell.r; t.col=cell.c; owned.cooldownLeft=def.cooldown; return {ok:true,message:'Телепортация выполнена.'}; }
+      case 'golden_touch': { this.goldenTouchArmed=true; owned.cooldownLeft=def.cooldown; return {ok:true,message:'Золотое касание активно для следующего сундука.'}; }
+      default: return {ok:false,message:'Не реализовано.'};
+    }
+  }
+  useActiveOnTile(itemId,tileId){
+    if(this.targetingItemId!==itemId) return {ok:false,message:'Сначала активируйте предмет.'};
+    const owned=this.activeItems.find(a=>a.defId===itemId); if(!owned) return {ok:false,message:'Предмет не найден.'};
+    if(itemId==='doubler_active'){
+      const tile=this.grid.tiles.find(t=>t.id===tileId); if(!tile) return {ok:false,message:'Плитка не найдена.'};
+      tile.value*=2; owned.cooldownLeft=getItem(itemId).cooldown; this.targetingItemId=null;
+      if(this.hasSynergyEffect('gravity')) owned.cooldownLeft=Math.max(1,owned.cooldownLeft-2);
+      if(tile.value>this.stats.maxTile) this.stats.maxTile=tile.value;
+      return {ok:true,message:`Удвоитель: плитка стала ${tile.value}.`};
+    }
+    return {ok:false,message:'Неподдерживаемая цель.'};
+  }
+  cancelTargeting(){ this.targetingItemId=null; }
+  tickCooldowns(){ for(const a of this.activeItems){ if(a.cooldownLeft>0) a.cooldownLeft--; } }
+
+  updateMeta(){
+    if(this.stats.maxTile>this.meta.bestTile) this.meta.bestTile=this.stats.maxTile;
+    if(this.level && this.level.ante>this.meta.bestAnte) this.meta.bestAnte=this.level.ante;
+    if(this.stats.maxTile>=2048) this.unlock('reach_2048');
+    if(this.stats.itemsGained>=10) this.unlock('ten_items');
+    if((this.level?.ante||1) >= 5) this.unlock('ante_5');
+    if(this.stats.synergiesFound>=5) this.unlock('five_synergies');
+    if(this.stats.chestsOpened>=15) this.unlock('chest_master');
+    if(this.legendaryChestOpenedThisRun) this.unlock('first_legendary');
+    saveMeta(this.meta);
+  }
+  unlock(id){ if(!this.meta.achievements.includes(id)){ this.meta.achievements.push(id); saveMeta(this.meta); } }
+  getMetaCoinsEarned(){ return Math.floor(this.stats.goldEarned/10) + this.stats.levelsCleared; }
+  finalizeRun(){ const metaCoins=this.getMetaCoinsEarned(); this.meta.coins+=metaCoins; this.updateMeta(); saveMeta(this.meta); }
+}
+
+// ===== UI / RENDER =====
+const state = new GameState();
+let messages = [];
+
+function showMenu(){
+  document.getElementById('menu').classList.remove('hidden');
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('overlay').innerHTML='';
+  document.getElementById('m-ante').textContent = state.meta.bestAnte||1;
+  document.getElementById('m-tile').textContent = state.meta.bestTile||2;
+  document.getElementById('m-coins').textContent = state.meta.coins||0;
+}
+function showGame(){
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+}
+
+function pushMsg(msg){ if(!msg) return; messages.unshift(msg); messages=messages.slice(0,4); renderLog(); }
+function pushMsgs(arr){ for(const m of arr) if(m) messages.unshift(m); messages=messages.slice(0,4); renderLog(); }
+function flushStateMessages(){ if(state.messages && state.messages.length){ pushMsgs(state.messages.splice(0)); } }
+function renderLog(){
+  const el=document.getElementById('log');
+  if(!messages.length){ el.innerHTML='<div class="msg dim">Добро пожаловать в забег. Собери целевое число!</div>'; return; }
+  el.innerHTML=messages.map((m,i)=>`<div class="msg ${i>0?'dim':''}">${esc(m)}</div>`).join('');
+}
+
+function renderHUD(){
+  const l=state.level;
+  document.getElementById('h-ante').textContent=l.ante;
+  document.getElementById('h-level').textContent=l.index;
+  document.getElementById('h-target').textContent=l.target;
+  document.getElementById('h-moves').textContent=state.movesLeft;
+  document.getElementById('h-gold').textContent=state.gold;
+  document.getElementById('h-chests').textContent=state.stats.chestsOpened;
+  const t=document.getElementById('h-type');
+  t.textContent=levelTypeLabel(l.type);
+  t.className='pill type-'+l.type;
+}
+function renderStats(){
+  const s=state.stats;
+  document.getElementById('stats').innerHTML=`
+    <div><span>Макс. плитка</span><span>${s.maxTile}</span></div>
+    <div><span>Слияния</span><span>${s.merges}</span></div>
+    <div><span>Сундуки</span><span>${s.chestsOpened}</span></div>
+    <div><span>Предметы</span><span>${s.itemsGained}</span></div>
+    <div><span>Золото за забег</span><span>${s.goldEarned}</span></div>
+    <div><span>Уровней пройдено</span><span>${s.levelsCleared}</span></div>`;
+}
+function renderMods(){
+  const mods=state.level.modifiers;
+  const el=document.getElementById('mods');
+  if(!mods.length){ el.innerHTML='<span class="mod-chip buff">Модификаторов нет</span>'; return; }
+  el.innerHTML=mods.map(id=>{ const m=LEVEL_MODIFIERS[id]; return `<span class="mod-chip" title="${esc(m?.description||'')}">${esc(m?.name||id)}</span>`; }).join('');
+}
+function synergyTextFor(itemId){ return SYNERGIES.filter(s=>s.requires.includes(itemId)).map(s=>s.name).join(', '); }
+
+function renderPassives(){
+  const el=document.getElementById('passives');
+  if(!state.passiveItems.length){ el.innerHTML='<div class="empty">Пока пусто. Открывай сундуки!</div>'; return; }
+  el.innerHTML=state.passiveItems.map(o=>{ const def=getItem(o.defId); const syn=synergyTextFor(def.id); return `
+    <div class="item-card rarity-${def.rarity}">
+      <div class="icon">${def.icon}</div>
+      <div class="meta"><div class="name">${esc(def.name)}</div><div class="rarity" style="color:${RARITY_COLORS[def.rarity]}">${RARITY_LABEL[def.rarity]}</div></div>
+      <div class="tooltip"><div class="tt-name">${esc(def.name)}</div><div class="tt-desc">${esc(def.description)}</div><div class="tt-desc"><i>Пассивный предмет</i></div>${syn?`<div class="tt-syn">Синергии: ${esc(syn)}</div>`:''}</div>
+    </div>`; }).join('');
+}
+function renderActives(){
+  const el=document.getElementById('actives');
+  if(!state.activeItems.length){ el.innerHTML='<div class="empty">Нет активных предметов.</div>'; return; }
+  el.innerHTML=state.activeItems.map(o=>{ const def=getItem(o.defId); const cd=o.cooldownLeft; const ready=cd<=0; const targeting=state.targetingItemId===def.id; const status=targeting?'Выберите цель...':(ready?'Готово (клик)':`Перезарядка: ${cd}`); const syn=synergyTextFor(def.id); return `
+    <div class="item-card active-card rarity-${def.rarity} ${ready?'ready':'on-cooldown'} ${targeting?'targeting':''}" data-active-id="${def.id}">
+      <div class="icon">${def.icon}</div>
+      <div class="meta"><div class="name">${esc(def.name)}</div><div class="rarity" style="color:${RARITY_COLORS[def.rarity]}">${RARITY_LABEL[def.rarity]}</div><div class="cooldown">${status}</div></div>
+      <div class="tooltip"><div class="tt-name">${esc(def.name)}</div><div class="tt-desc">${esc(def.description)}</div>${syn?`<div class="tt-syn">Синергии: ${esc(syn)}</div>`:''}</div>
+    </div>`; }).join('');
+  el.querySelectorAll('[data-active-id]').forEach(node=>node.addEventListener('click',()=>{
+    const id=node.dataset.activeId;
+    if(state.targetingItemId===id){ state.cancelTargeting(); pushMsg('Выбор цели отменён.'); renderActives(); return; }
+    const res=state.useActive(id); pushMsg(res.message);
+    if(res.ok && !res.needsTarget){ renderAll(); }
+    else { renderActives(); renderHUD(); }
+  }));
+}
+function renderSynergies(){
+  const el=document.getElementById('synergies');
+  if(!state.activeSynergies.length){ el.innerHTML='<div class="empty">Пока нет синергий.</div>'; return; }
+  el.innerHTML=state.activeSynergies.map(id=>{ const def=SYNERGIES.find(s=>s.id===id); if(!def) return ''; return `<div class="synergy-card"><div class="s-name">${esc(def.name)}</div><div>${esc(def.description)}</div></div>`; }).join('');
+}
+
+function tileStyle(value){
+  const map={2:['#5b4f72','#f3ead8'],4:['#6d5a86','#fff3d8'],8:['#8a5a3c','#fff3d8'],16:['#b06a3a','#fff7e6'],32:['#c75a4a','#fff7e6'],64:['#d44d5a','#fff7e6'],128:['#4f8fcb','#f5fbff'],256:['#3f7ac2','#f5fbff'],512:['#8b63d2','#fbf5ff'],1024:['#b05ac8','#fff5ff'],2048:['#e0a83a','#2a1a00'],4096:['#f0bf4a','#2a1a00'],8192:['#ffd36b','#2a1a00']};
+  const s=map[value]||['#2f9a7a','#f4fff8'];
+  let fs = state.grid.size===3 ? 30 : 26;
+  if(value>=1024) fs = state.grid.size===3 ? 20 : 18;
+  else if(value>=128) fs = state.grid.size===3 ? 24 : 22;
+  return {bg:s[0],fg:s[1],fs};
+}
+
+function renderGrid(){
+  const g=state.grid; const grid=document.getElementById('grid');
+  grid.style.gridTemplateColumns=`repeat(${g.size}, 1fr)`;
+  grid.style.gridTemplateRows=`repeat(${g.size}, 1fr)`;
+  let html='';
+  for(let r=0;r<g.size;r++){
+    for(let c=0;c<g.size;c++){
+      const cell=g.cells[r][c];
+      const chest=g.chestAt(r,c);
+      const tile=g.tileAt(r,c);
+      const cellClass = cell.kind==='blocked'?'blocked':cell.kind==='hazard'?'hazard':'';
+      html += `<div class="cell ${cellClass}" data-r="${r}" data-c="${c}">`;
+      if(cell.kind==='blocked') html += `<div class="mark">X</div>`;
+      else if(cell.kind==='hazard') html += `<div class="mark">!</div>`;
+      if(chest){
+        const color=RARITY_COLORS[chest.rarity];
+        html += `<div class="chest" style="border-color:${color}; box-shadow:0 0 10px ${color}55" title="${esc(CHEST_KIND_LABEL[chest.kind]||'Сундук')} / ${esc(RARITY_LABEL[chest.rarity])} / Нужно ${chest.requiredValue}">
+          <div class="cicon">📦</div><div class="cval">${chest.requiredValue}</div><div class="ckind">${esc((CHEST_KIND_LABEL[chest.kind]||'').slice(0,7))}</div></div>`;
+      } else if(tile){
+        const st=tileStyle(tile.value);
+        html += `<div class="tile" data-tile-id="${tile.id}" style="background:${st.bg};color:${st.fg};font-size:${st.fs}px"><span class="v">${tile.value}</span></div>`;
+      }
+      html += `</div>`;
+    }
+  }
+  grid.innerHTML=html;
+  grid.querySelectorAll('[data-tile-id]').forEach(el=>{
+    el.addEventListener('click',()=>{
+      const tileId=Number(el.dataset.tileId);
+      if(state.targetingItemId){
+        const res=state.useActiveOnTile(state.targetingItemId, tileId);
+        pushMsg(res.message);
+        renderAll();
+      }
+    });
+  });
+}
+
+function renderAll(){ renderHUD(); renderStats(); renderMods(); renderPassives(); renderActives(); renderSynergies(); renderGrid(); renderLog(); }
+
+// ===== MODALS / FLOW =====
+function showOverlay(html){ const o=document.getElementById('overlay'); o.innerHTML=html; o.classList.remove('hidden'); }
+function hideOverlay(){ const o=document.getElementById('overlay'); o.classList.add('hidden'); o.innerHTML=''; }
+
+function showRewardModal(){
+  const reward=state.pendingReward; if(!reward) return;
+  const cards=reward.choices.map(item=>{
+    const syn=synergyTextFor(item.id);
+    return `<div class="reward-card rarity-${item.rarity}" data-reward-id="${item.id}">
+      <div class="r-icon">${item.icon}</div>
+      <div class="r-name">${esc(item.name)}</div>
+      <div class="r-rarity" style="color:${RARITY_COLORS[item.rarity]}">${RARITY_LABEL[item.rarity]} / ${item.type==='active'?'Активный':'Пассивный'}</div>
+      <div class="r-desc">${esc(item.description)}</div>
+      ${syn?`<div class="r-desc" style="color:#9af0a8;margin-top:6px;">Синергия: ${esc(syn)}</div>`:''}
+    </div>`;
+  }).join('');
+  showOverlay(`
+    <div class="modal">
+      <h2>Уровень пройден!</h2>
+      <div class="msub">Цель ${state.level.target} достигнута. Награда: +${reward.gold} золота. Выберите предмет:</div>
+      <div class="cards">${cards}</div>
+      <div class="modal-actions"><button class="btn" id="reward-skip">Пропустить (+5 золота)</button></div>
+    </div>`);
+  document.querySelectorAll('[data-reward-id]').forEach(node=>node.addEventListener('click',()=>{ state.pickReward(node.dataset.rewardId); afterReward(); }));
+  document.getElementById('reward-skip').addEventListener('click',()=>{ state.skipReward(); afterReward(); });
+}
+
+function afterReward(){
+  const clearedIndex=state.level.index;
+  if(clearedIndex % 3 === 0){ showShopModal(()=>proceedNext()); }
+  else { hideOverlay(); proceedNext(); }
+}
+
+function proceedNext(){
+  state.nextLevel();
+  messages = [];
+  pushMsg(`Уровень ${state.level.index}: цель ${state.level.target}.`);
+  renderAll();
+}
+
+function priceFor(item){ return ({common:15,rare:25,epic:40,legendary:70}[item.rarity]) + (item.type==='active'?5:0); }
+function rollShopOffers(){
+  const pool=ITEMS.filter(i=>state.meta.unlockedItems.includes(i.id));
+  return shuffle(pool).slice(0,3).map(item=>({item,price:priceFor(item),sold:false}));
+}
+function showShopModal(onClose){
+  const offers=rollShopOffers();
+  renderShop(offers,onClose);
+}
+function renderShop(offers,onClose){
+  const cards=offers.map((o,idx)=>{
+    const def=o.item; const affordable=state.gold>=o.price;
+    return `<div class="reward-card rarity-${def.rarity}" data-shop-idx="${idx}" style="${o.sold?'opacity:.45;pointer-events:none;':''}">
+      <div class="r-icon">${def.icon}</div>
+      <div class="r-name">${esc(def.name)}</div>
+      <div class="r-rarity" style="color:${RARITY_COLORS[def.rarity]}">${RARITY_LABEL[def.rarity]}</div>
+      <div class="r-desc">${esc(def.description)}</div>
+      <div style="margin-top:8px;color:${affordable?'#ffd86f':'#ff8f8f'};font-size:20px;">${o.sold?'Продано':`Цена: ${o.price} зол.`}</div>
+    </div>`;
+  }).join('');
+  showOverlay(`
+    <div class="modal">
+      <h2>Магазин</h2>
+      <div class="msub">Ante ${state.level.ante} завершён. Потрать золото перед следующим уровнем. У тебя: <b style="color:#ffd86f">${state.gold}</b> зол.</div>
+      <div class="cards">${cards}</div>
+      <div class="modal-actions">
+        <button class="btn" id="shop-heal">+2 хода на след. уровень (12 зол.)</button>
+        <button class="btn primary" id="shop-continue">Продолжить</button>
+      </div>
+    </div>`);
+  document.querySelectorAll('[data-shop-idx]').forEach(node=>node.addEventListener('click',()=>{
+    const idx=Number(node.dataset.shopIdx); const offer=offers[idx]; if(!offer||offer.sold) return;
+    if(state.gold < offer.price){ pushMsg('Не хватает золота.'); renderShop(offers,onClose); return; }
+    state.gold -= offer.price; state.grantItem(offer.item); offer.sold=true; pushMsg(`Куплено: ${offer.item.name}.`);
+    renderAll(); renderShop(offers,onClose);
+  }));
+  document.getElementById('shop-heal').addEventListener('click',()=>{
+    if(state.gold < 12){ pushMsg('Не хватает золота.'); return; }
+    state.gold -= 12; state.shopBonusMovesNextLevel += 2; pushMsg('Подготовка: +2 хода на следующий уровень.'); renderHUD(); renderShop(offers,onClose);
+  });
+  document.getElementById('shop-continue').addEventListener('click',()=>{ hideOverlay(); onClose(); });
+}
+
+function showGameOver(){
+  const s=state.stats; const metaEarned=state.getMetaCoinsEarned();
+  showOverlay(`
+    <div class="modal">
+      <h2>Забег окончен</h2>
+      <div class="msub">Ходы закончились. Но каждая попытка делает тебя сильнее.</div>
+      <div class="summary">
+        <div class="sum-item"><div class="label">Достигнутый Ante</div><div class="value">${state.level.ante}</div></div>
+        <div class="sum-item"><div class="label">Макс. плитка</div><div class="value">${s.maxTile}</div></div>
+        <div class="sum-item"><div class="label">Уровней пройдено</div><div class="value">${s.levelsCleared}</div></div>
+        <div class="sum-item"><div class="label">Сундуков открыто</div><div class="value">${s.chestsOpened}</div></div>
+        <div class="sum-item"><div class="label">Предметов получено</div><div class="value">${s.itemsGained}</div></div>
+        <div class="sum-item"><div class="label">Синергий</div><div class="value">${s.synergiesFound}</div></div>
+        <div class="sum-item"><div class="label">Золото за забег</div><div class="value">${s.goldEarned}</div></div>
+        <div class="sum-item"><div class="label">Мета-монеты</div><div class="value">+${metaEarned}</div></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn primary" id="go-menu">В меню</button>
+        <button class="btn" id="go-retry">Новый забег</button>
+      </div>
+    </div>`);
+  document.getElementById('go-menu').addEventListener('click',()=>{ hideOverlay(); showMenu(); });
+  document.getElementById('go-retry').addEventListener('click',()=>{ hideOverlay(); startRun(); });
+}
+
+function handleMove(dir){
+  if(state.runOver || state.pendingReward) return;
+  const out = state.move(dir);
+  if(!out.moved){ if(out.messages.length) pushMsgs(out.messages); flushStateMessages(); return; }
+  if(out.movesSpent>0) state.tickCooldowns();
+  if(out.messages.length) pushMsgs(out.messages);
+  flushStateMessages();
+  renderAll();
+  if(out.levelCleared){ setTimeout(showRewardModal, 180); return; }
+  if(out.gameOver){ setTimeout(showGameOver, 250); return; }
+}
+
+// ===== INPUT / START =====
+window.addEventListener('keydown', (e)=>{
+  const key=e.key.toLowerCase();
+  let dir=null;
+  if(key==='arrowup' || key==='w') dir='up';
+  else if(key==='arrowdown' || key==='s') dir='down';
+  else if(key==='arrowleft' || key==='a') dir='left';
+  else if(key==='arrowright' || key==='d') dir='right';
+  if(!dir) return;
+  // avoid scrolling
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault();
+  const gameVisible = !document.getElementById('game').classList.contains('hidden');
+  const overlayVisible = !document.getElementById('overlay').classList.contains('hidden');
+  if(gameVisible && !overlayVisible) handleMove(dir);
+});
+
+function startRun(){
+  state.startRun();
+  messages=[];
+  showGame();
+  flushStateMessages();
+  pushMsg(`Уровень ${state.level.index}: собери ${state.level.target}.`);
+  renderAll();
+}
+
+document.getElementById('btn-start').addEventListener('click', startRun);
+document.getElementById('btn-how').addEventListener('click', ()=>document.getElementById('how').classList.toggle('hidden'));
+document.getElementById('btn-menu').addEventListener('click', ()=>{ showMenu(); });
+
+showMenu();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
